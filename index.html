@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>いらっしゃいませ — 喫茶店カード合わせ</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; font-family: system-ui, sans-serif; background: #2a1a0e; }
+
+/* ============================================================ スタート画面 */
+#start-screen {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; overflow: hidden; user-select: none; -webkit-user-select: none;
+}
+#start-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.start-content {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; gap: 1rem;
+  padding: 2rem 2.5rem;
+  background: rgba(15,8,2,.72); border-radius: 20px; border: 1px solid rgba(200,150,80,.35);
+}
+#start-screen h1 { font-size: 26px; font-weight: 700; color: #fff8e8; letter-spacing: .1em; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+#start-screen .subtitle { font-size: 13px; color: #d4b888; text-align: center; line-height: 1.7; }
+.start-tap-hint { font-size: 13px; color: #f5c87a; letter-spacing: .06em; animation: blink 1.4s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.lights { display: flex; gap: 14px; }
+.light-dot { width: 8px; height: 8px; border-radius: 50%; animation: lp 1.8s ease-in-out infinite; }
+.light-dot:nth-child(1){background:#f5c842;animation-delay:0s}
+.light-dot:nth-child(2){background:#e07030;animation-delay:.3s}
+.light-dot:nth-child(3){background:#f5c842;animation-delay:.6s}
+.light-dot:nth-child(4){background:#e07030;animation-delay:.9s}
+.light-dot:nth-child(5){background:#f5c842;animation-delay:1.2s}
+@keyframes lp { 0%,100%{opacity:.4;transform:scale(.9)} 50%{opacity:1;transform:scale(1.15)} }
+
+/* ============================================================ ゲーム画面 */
+#game-screen {
+  display: none; position: fixed; inset: 0;
+  flex-direction: column; align-items: center; overflow: hidden;
+}
+#game-screen.active { display: flex; }
+#game-bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+#game-inner {
+  position: relative; z-index: 1;
+  width: 100%; max-width: 520px; height: 100%;
+  display: flex; flex-direction: column;
+  padding: 10px 10px 8px; gap: 6px;
+}
+
+/* ============================================================ ステータスバー */
+#topbar { display: flex; align-items: stretch; gap: 8px; flex-shrink: 0; height: 52px; }
+
+.stat-panel {
+  background: linear-gradient(180deg,#c8894a,#a86828);
+  border-radius: 8px; border: 1.5px solid #7a4e1a;
+  box-shadow: inset 0 1px 0 rgba(255,220,150,.3), 0 2px 4px rgba(0,0,0,.3);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 3px 10px;
+}
+.stat-label { font-size: 9px; color: rgba(255,248,232,.6); line-height: 1; }
+.stat-value { font-size: 20px; font-weight: 700; color: #fff8e8; line-height: 1.15; }
+.stat-target { font-size: 9px; color: rgba(255,248,232,.55); }
+
+#pt-panel { flex: 1; flex-direction: row; gap: 4px; align-items: baseline; justify-content: flex-start; padding: 3px 12px; }
+#pt-panel .stat-value { font-size: 24px; }
+
+#timer-panel { min-width: 58px; }
+#miss-panel  { min-width: 56px; }
+
+#miss-dots { display: flex; gap: 4px; margin-top: 2px; }
+.mdot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.15); }
+.mdot.ng { background: #e04030; border-color: #b02818; }
+
+/* ============================================================ お題エリア */
+#quiz-area {
+  flex-shrink: 0; height: 214px;
+  display: flex; flex-direction: column; gap: 5px;
+  background: #1a2a1c; border-radius: 10px; border: 3px solid #7a5a30;
+  padding: 6px 8px;
+  box-shadow: inset 0 0 14px rgba(0,0,0,.5), 0 3px 6px rgba(0,0,0,.4);
+  position: relative;
+}
+#quiz-area::before { content:''; position:absolute; inset:4px; border:1px solid rgba(255,255,255,.05); border-radius:6px; pointer-events:none; }
+
+.quest-card {
+  height: 68px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 6px;
+  animation: qIn .28s ease forwards;
+}
+.quest-card.leaving { animation: qOut .22s ease forwards; }
+@keyframes qIn  { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:translateX(0)} }
+@keyframes qOut { to{opacity:0;transform:translateX(-8px)} }
+
+.quest-cat { flex-shrink:0; width:52px; height:52px; }
+.quest-cat svg { display:block; }
+
+.quest-bubble {
+  flex:1; background:#f5f0e8; border:2px solid #c8a870;
+  border-radius:10px; padding:5px 10px;
+  position:relative; display:flex; align-items:center; gap:6px; height:52px;
+  box-shadow:0 1px 3px rgba(0,0,0,.2);
+}
+.quest-bubble::before { content:''; position:absolute; left:-10px; top:50%; transform:translateY(-50%); border:5px solid transparent; border-right-color:#c8a870; }
+.quest-bubble::after  { content:''; position:absolute; left:-7px;  top:50%; transform:translateY(-50%); border:3.5px solid transparent; border-right-color:#f5f0e8; }
+.quest-sprites { display:flex; align-items:center; gap:5px; flex:1; }
+.quest-cross { font-size:12px; color:#8a7050; }
+.quest-slot-empty { height:68px; flex-shrink:0; border-radius:7px; border:1px dashed rgba(255,255,255,.1); }
+
+/* ============================================================ メッセージ */
+#msg { flex-shrink:0; text-align:center; font-size:12px; color:#f5e0b0; min-height:16px; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+
+/* ============================================================ グリッド */
+#grid-panel {
+  flex:1; min-height:0;
+  background: linear-gradient(180deg,#c8894a,#a86828);
+  border-radius:10px; border:2px solid #7a4e1a; padding:8px;
+  box-shadow: inset 0 1px 0 rgba(255,220,150,.2), 0 3px 6px rgba(0,0,0,.4);
+  display:flex; flex-direction:column;
+}
+#grid { flex:1; min-height:0; display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+
+.card { cursor:pointer; min-height:0; }
+.card-square { position:relative; width:100%; padding-bottom:100%; }
+.card-inner { position:absolute; inset:0; border-radius:8px; transform-style:preserve-3d; transition:transform .38s ease; }
+.card.open .card-inner { transform:rotateY(180deg); }
+.card.done .card-inner { transform:rotateY(180deg); }
+.card-back, .card-front {
+  position:absolute; inset:0; border-radius:8px;
+  backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  display:flex; align-items:center; justify-content:center; border:1px solid rgba(0,0,0,.15);
+}
+.card-back {
+  background-image:
+    repeating-linear-gradient(45deg,rgba(0,0,0,.08) 0,rgba(0,0,0,.08) 2px,transparent 2px,transparent 9px),
+    linear-gradient(135deg,#d4a060,#b07030);
+}
+.card-front { background:#fff8f0; transform:rotateY(180deg); }
+.card.done .card-front { background:#eaf3de; border-color:#7dba4a; }
+
+/* ============================================================ ボタン・オーバーレイ */
+#btn-wrap { flex-shrink:0; text-align:center; }
+button {
+  padding:7px 24px; font-size:13px; border:2px solid #7a4e1a; border-radius:20px;
+  background:linear-gradient(180deg,#d4a060,#b07030); color:#fff8e8; cursor:pointer;
+  box-shadow:0 2px 4px rgba(0,0,0,.3);
+}
+button:hover { filter:brightness(1.1); }
+
+#overlay {
+  display:none; text-align:center; padding:1.2rem 1rem;
+  background:rgba(15,8,2,.78); border-radius:14px; border:1px solid rgba(200,150,80,.3);
+  flex-shrink:0;
+}
+#overlay h2 { font-size:24px; font-weight:700; margin-bottom:6px; color:#fff8e8; }
+#overlay p  { color:#d4b888; font-size:12px; margin-bottom:14px; line-height:1.8; white-space:pre-line; }
+</style>
+</head>
+<body>
+
+<!-- スタート画面 -->
+<div id="start-screen" onclick="onStartTap()">
+  <canvas id="start-bg"></canvas>
+  <div class="start-content">
+    <div class="lights">
+      <div class="light-dot"></div><div class="light-dot"></div>
+      <div class="light-dot"></div><div class="light-dot"></div>
+      <div class="light-dot"></div>
+    </div>
+    <h1>いらっしゃいませ</h1>
+    <p class="subtitle">間違えずにオーダーを<br>お客様に届けよう</p>
+    <div class="start-tap-hint">▶ タップしてスタート</div>
+  </div>
+</div>
+
+<!-- ゲーム画面 -->
+<div id="game-screen">
+  <canvas id="game-bg"></canvas>
+  <div id="game-inner">
+
+    <!-- ステータスバー -->
+    <div id="topbar">
+      <div class="stat-panel" id="pt-panel">
+        <span class="stat-label">PT</span>
+        <span class="stat-value" id="pt-value">0</span>
+        <span class="stat-target">/ 100</span>
+      </div>
+      <div class="stat-panel" id="timer-panel">
+        <span class="stat-label">TIME</span>
+        <span class="stat-value" id="timer-value">0:00</span>
+      </div>
+      <div class="stat-panel" id="miss-panel">
+        <span class="stat-label">MISS</span>
+        <div id="miss-dots"></div>
+      </div>
+    </div>
+
+    <!-- お題エリア -->
+    <div id="quiz-area"></div>
+
+    <!-- メッセージ -->
+    <div id="msg"></div>
+
+    <!-- カードグリッド -->
+    <div id="grid-panel">
+      <div id="grid"></div>
+    </div>
+
+    <!-- ボタン -->
+    <div id="btn-wrap">
+      <button onclick="startGame()">新しいゲーム</button>
+    </div>
+
+    <!-- オーバーレイ -->
+    <div id="overlay">
+      <h2 id="overlay-title"></h2>
+      <p  id="overlay-msg"></p>
+      <button onclick="showStartScreen()">もう一度</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 設定
+// ============================================================
+const CONFIG = {
+  TIME_LIMIT:      20.0,
+  MISS_LIMIT:      3,
+  MAX_QUESTS:      3,
+  NEXT_QUEST_MIN:  5,
+  NEXT_QUEST_MAX:  12,
+  CLEAR_PT:        100,
+  PT_BY_PHASE:     [30, 20, 10],  // phase 0(青)=30, 1(黄)=20, 2(赤)=10
+};
+
+// ============================================================
+// 喫茶店背景
+// ============================================================
+function drawCafeBg(canvas) {
+  const W = canvas.width  = window.innerWidth;
+  const H = canvas.height = window.innerHeight;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#2a1a0e'; ctx.fillRect(0,0,W,H);
+
+  // レンガ
+  const bw=52,bh=22,gap=3;
+  for(let row=0;row*(bh+gap)<H;row++){
+    const off=(row%2===0)?0:bw/2;
+    for(let col=-1;col*(bw+gap)-off<W;col++){
+      const x=col*(bw+gap)-off,y=row*(bh+gap);
+      ctx.fillStyle='#3a2218';ctx.fillRect(x+1,y+1,bw-1,bh-1);
+      ctx.strokeStyle='#1e1008';ctx.lineWidth=1;ctx.strokeRect(x+1,y+1,bw-1,bh-1);
+    }
+  }
+
+  // 木製カウンター
+  const cY=H*0.72;
+  ctx.fillStyle='#7a4e1a';ctx.fillRect(0,cY,W,H-cY);
+  ctx.strokeStyle='#6a3e0a';ctx.lineWidth=1;
+  for(let i=0;i<8;i++){const y=cY+i*((H-cY)/8);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y+4);ctx.stroke();}
+  ctx.fillStyle='#9a6a2a';ctx.fillRect(0,cY,W,10);
+  ctx.fillStyle='#c8924a';ctx.fillRect(0,cY,W,4);
+
+  // 棚
+  const sY=H*0.12;
+  ctx.fillStyle='#6a4018';ctx.fillRect(0,sY,W,8);
+  ctx.fillStyle='#8a5828';ctx.fillRect(0,sY,W,3);
+
+  // カップ
+  [0.15,0.35,0.55,0.75,0.88].forEach(xr=>{
+    const x=W*xr,y=sY-22;
+    ctx.fillStyle='#4a2c0a';
+    ctx.beginPath();ctx.moveTo(x-8,y+22);ctx.lineTo(x-6,y+4);ctx.lineTo(x+6,y+4);ctx.lineTo(x+8,y+22);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.arc(x+10,y+13,5,-0.8,0.8);ctx.strokeStyle='#3a1c00';ctx.lineWidth=2;ctx.stroke();
+  });
+
+  // 観葉植物
+  const px=W*0.05,py=cY-60;
+  ctx.fillStyle='#2a4a1a';
+  for(let i=0;i<6;i++){const a=(i/6)*Math.PI*2;ctx.beginPath();ctx.ellipse(px+Math.cos(a)*22,py+Math.sin(a)*14,14,8,a,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#8a5020';
+  ctx.beginPath();ctx.moveTo(px-12,cY-10);ctx.lineTo(px+12,cY-10);ctx.lineTo(px+8,cY);ctx.lineTo(px-8,cY);ctx.closePath();ctx.fill();
+
+  // 電球ガーランド
+  const nb=7;
+  ctx.strokeStyle='#5a3a10';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(0,sY+18);
+  for(let i=0;i<=nb;i++){const x=(i/nb)*W,sag=Math.sin(i/nb*Math.PI)*12;ctx.lineTo(x,sY+18+sag);}
+  ctx.stroke();
+  for(let i=0;i<=nb;i++){
+    const x=(i/nb)*W,y=sY+18+Math.sin(i/nb*Math.PI)*12;
+    ctx.beginPath();ctx.arc(x,y+8,7,0,Math.PI*2);ctx.fillStyle='rgba(245,200,80,.22)';ctx.fill();
+    ctx.beginPath();ctx.arc(x,y+8,4,0,Math.PI*2);ctx.fillStyle='#f5c842';ctx.fill();
+  }
+
+  // 黒板
+  const cbX=W*0.55,cbY=sY+20,cbW=W*0.4,cbH=H*0.22;
+  ctx.fillStyle='#1a2a1c';ctx.beginPath();ctx.roundRect(cbX,cbY,cbW,cbH,6);ctx.fill();
+  ctx.strokeStyle='#7a5a30';ctx.lineWidth=4;ctx.stroke();
+  ctx.textAlign='center';
+  ctx.fillStyle='rgba(255,255,255,.7)';ctx.font=`bold ${Math.floor(cbH*.18)}px Georgia,serif`;
+  ctx.fillText('MENU',cbX+cbW/2,cbY+cbH*.28);
+  ctx.font=`${Math.floor(cbH*.11)}px Georgia,serif`;ctx.fillStyle='rgba(255,255,255,.5)';
+  ['COFFEE','CAKE','SANDWICH'].forEach((t,i)=>ctx.fillText(t,cbX+cbW/2,cbY+cbH*(.46+i*.18)));
+
+  // ビネット
+  const vg=ctx.createRadialGradient(W/2,H/2,H*.2,W/2,H/2,H*.8);
+  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.45)');
+  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+}
+
+// ============================================================
+// 猫SVG (phase: 0=笑顔/青, 1=真顔/黄, 2=怒り/赤)
+// ============================================================
+function makeCatSvg(phase,size){
+  const div=document.createElement('div');
+  div.innerHTML=buildCatSvg(phase,size);
+  return div.firstElementChild;
+}
+function buildCatSvg(phase,size){
+  const eL=phase===2
+    ?`<path d="M11 72 Q-4 28 28 14 Q44 22 44 56" fill="#7a7a8e" stroke="#3a3a4a" stroke-width="2.5" stroke-linejoin="round"/><path d="M15 70 Q3 32 28 20 Q41 27 41 56" fill="#c06070"/>`
+    :`<path d="M14 76 Q0 32 30 18 Q44 26 44 58" fill="#7a7a8e" stroke="#3a3a4a" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 73 Q6 36 30 24 Q42 31 41 58" fill="#c06070"/>`;
+  const eR=phase===2
+    ?`<path d="M109 72 Q124 28 92 14 Q76 22 76 56" fill="#7a7a8e" stroke="#3a3a4a" stroke-width="2.5" stroke-linejoin="round"/><path d="M105 70 Q117 32 92 20 Q79 27 79 56" fill="#c06070"/>`
+    :`<path d="M106 76 Q120 32 90 18 Q76 26 76 58" fill="#7a7a8e" stroke="#3a3a4a" stroke-width="2.5" stroke-linejoin="round"/><path d="M102 73 Q114 36 90 24 Q78 31 79 58" fill="#c06070"/>`;
+  const head=`<path d="M10 72 Q8 44 30 32 Q46 24 60 24 Q74 24 90 32 Q112 44 110 72 Q112 98 90 106 Q74 112 60 112 Q46 112 30 106 Q8 98 10 72Z" fill="#8a8a9e" stroke="#3a3a4a" stroke-width="2.5"/>`;
+  const eAL=`<path d="M22 68 Q22 52 36 51 Q50 52 50 68 Q50 82 36 83 Q22 82 22 68Z" fill="#8a8a9e"/>`;
+  const eAR=`<path d="M70 68 Q70 52 84 51 Q98 52 98 68 Q98 82 84 83 Q70 82 70 68Z" fill="#8a8a9e"/>`;
+
+  let eyes='';
+  if(phase===0){
+    eyes=`<path d="M24 73 Q36 58 50 73" fill="none" stroke="#3a3a4a" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M72 73 Q84 58 98 73" fill="none" stroke="#3a3a4a" stroke-width="3.2" stroke-linecap="round"/>`;
+  }else if(phase===1){
+    eyes=`<path d="M22 68 Q22 52 36 51 Q50 52 50 68 Q50 82 36 83 Q22 82 22 68Z" fill="#1a6abf"/>
+          <path d="M25 64 Q25 54 36 53 Q47 54 47 64 Q47 73 36 74 Q25 73 25 64Z" fill="#2d8de8"/>
+          <path d="M29 68 Q29 57 36 56 Q43 57 43 68 Q43 78 36 79 Q29 78 29 68Z" fill="#050510"/>
+          <ellipse cx="33" cy="61" rx="4" ry="5" fill="white" opacity="0.9"/>
+          <ellipse cx="39" cy="65" rx="2" ry="2.5" fill="white" opacity="0.5"/>
+          <path d="M70 68 Q70 52 84 51 Q98 52 98 68 Q98 82 84 83 Q70 82 70 68Z" fill="#1a6abf"/>
+          <path d="M73 64 Q73 54 84 53 Q95 54 95 64 Q95 73 84 74 Q73 73 73 64Z" fill="#2d8de8"/>
+          <path d="M77 68 Q77 57 84 56 Q91 57 91 68 Q91 78 84 79 Q77 78 77 68Z" fill="#050510"/>
+          <ellipse cx="81" cy="61" rx="4" ry="5" fill="white" opacity="0.9"/>
+          <ellipse cx="87" cy="65" rx="2" ry="2.5" fill="white" opacity="0.5"/>`;
+  }else{
+    eyes=`<path d="M24 61 Q36 77 50 61" fill="none" stroke="#3a3a4a" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M72 61 Q84 77 98 61" fill="none" stroke="#3a3a4a" stroke-width="3.2" stroke-linecap="round"/>`;
+  }
+
+  const brow=phase===2
+    ?`<path d="M16 45 Q30 58 44 50" fill="none" stroke="#3a3a4a" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M76 50 Q90 58 104 45" fill="none" stroke="#3a3a4a" stroke-width="4.5" stroke-linecap="round"/>`:'';
+  const nose=`<path d="M60 88 Q57 84 54 86 Q54 91 60 94 Q66 91 66 86 Q63 84 60 88Z" fill="#e87090" stroke="#c05070" stroke-width="1"/>`;
+  const mouth=phase===0
+    ?`<path d="M48 97 Q54 105 60 102 Q66 105 72 97" fill="none" stroke="#3a3a4a" stroke-width="2.5" stroke-linecap="round"/>`
+    :phase===2
+    ?`<path d="M48 100 Q54 93 60 96 Q66 93 72 100" fill="none" stroke="#3a3a4a" stroke-width="2.5" stroke-linecap="round"/>`
+    :`<path d="M52 99 Q60 100 68 99" fill="none" stroke="#3a3a4a" stroke-width="2" stroke-linecap="round"/>`;
+  const bop=phase===0?'0.5':phase===2?'0.12':'0.18';
+  const blush=`<path d="M14 82 Q10 72 18 68 Q26 64 30 74 Q32 82 24 85 Q15 85 14 82Z" fill="#ffb3c0" opacity="${bop}"/>
+               <path d="M106 82 Q110 72 102 68 Q94 64 90 74 Q88 82 96 85 Q105 85 106 82Z" fill="#ffb3c0" opacity="${bop}"/>`;
+  const wh=`<path d="M4 72 Q22 70 38 73" fill="none" stroke="#d0ccc0" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>
+            <path d="M2 80 Q22 78 38 80" fill="none" stroke="#d0ccc0" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>
+            <path d="M82 73 Q98 70 116 72" fill="none" stroke="#d0ccc0" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>
+            <path d="M82 80 Q98 78 118 80" fill="none" stroke="#d0ccc0" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>`;
+  const anger=phase===2
+    ?`<path d="M98 30 Q100 24 103 22 Q106 26 108 30 Q103 28 98 30Z" fill="#E03020"/>
+      <path d="M105 30 Q107 24 110 22 Q113 26 115 30 Q110 28 105 30Z" fill="#E03020"/>
+      <path d="M105 30 Q105 34 105 37" fill="none" stroke="#E03020" stroke-width="2.5" stroke-linecap="round"/>`:'';
+
+  return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+    ${eL}${eR}${head}${eAL}${eAR}${brow}${eyes}${nose}${mouth}${blush}${wh}${anger}
+  </svg>`;
+}
+
+// ============================================================
+// 絵柄 Canvas
+// ============================================================
+const DRAW={
+  coffee(ctx,s){
+    ctx.strokeStyle='#bbb';ctx.lineWidth=s*.03;ctx.lineCap='round';
+    [[.35,.18],[.5,.18],[.65,.18]].forEach(([x,y])=>{ctx.beginPath();ctx.moveTo(x*s,y*s);ctx.bezierCurveTo((x-.05)*s,(y-.07)*s,(x+.05)*s,(y-.12)*s,x*s,(y-.16)*s);ctx.stroke();});
+    ctx.beginPath();ctx.moveTo(.18*s,.26*s);ctx.lineTo(.22*s,.82*s);ctx.quadraticCurveTo(.22*s,.88*s,.3*s,.88*s);ctx.lineTo(.7*s,.88*s);ctx.quadraticCurveTo(.78*s,.88*s,.78*s,.82*s);ctx.lineTo(.82*s,.26*s);ctx.closePath();ctx.fillStyle='#fff8f0';ctx.fill();ctx.strokeStyle='#5a3e28';ctx.lineWidth=s*.04;ctx.stroke();
+    ctx.beginPath();ctx.ellipse(.5*s,.32*s,.27*s,.07*s,0,0,Math.PI*2);ctx.fillStyle='#7B4F2E';ctx.fill();
+    ctx.beginPath();ctx.moveTo(.78*s,.42*s);ctx.bezierCurveTo(.98*s,.42*s,.98*s,.7*s,.78*s,.7*s);ctx.strokeStyle='#5a3e28';ctx.lineWidth=s*.05;ctx.stroke();
+    ctx.beginPath();ctx.ellipse(.5*s,.9*s,.36*s,.06*s,0,0,Math.PI*2);ctx.fillStyle='#e8ddd0';ctx.fill();ctx.strokeStyle='#5a3e28';ctx.lineWidth=s*.03;ctx.stroke();
+  },
+  cola(ctx,s){
+    const gp=()=>{ctx.beginPath();ctx.moveTo(.18*s,.2*s);ctx.lineTo(.22*s,.84*s);ctx.quadraticCurveTo(.22*s,.9*s,.3*s,.9*s);ctx.lineTo(.7*s,.9*s);ctx.quadraticCurveTo(.78*s,.9*s,.78*s,.84*s);ctx.lineTo(.82*s,.2*s);ctx.quadraticCurveTo(.5*s,.14*s,.18*s,.2*s);ctx.closePath();};
+    ctx.save();gp();ctx.clip();ctx.fillStyle='#2c1106';ctx.fillRect(0,.5*s,s,s);
+    ctx.fillStyle='#7B5030';[[.34,.5],[.5,.48],[.66,.5]].forEach(([x,y])=>{ctx.beginPath();ctx.arc(x*s,y*s,s*.04,0,Math.PI*2);ctx.fill();});
+    ctx.fillStyle='#d0eaf5';ctx.strokeStyle='#5b8fa8';ctx.lineWidth=s*.025;
+    [[.34,.34,.16,.12,-15],[.58,.38,.14,.11,10]].forEach(([x,y,w,h,r])=>{ctx.save();ctx.translate(x*s,y*s);ctx.rotate(r*Math.PI/180);ctx.beginPath();ctx.roundRect(-w*s/2,-h*s/2,w*s,h*s,s*.02);ctx.fill();ctx.stroke();ctx.restore();});
+    ctx.restore();gp();ctx.strokeStyle='#5b8fa8';ctx.lineWidth=s*.04;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(.62*s,.05*s);ctx.lineTo(.58*s,.55*s);ctx.strokeStyle='#e74c3c';ctx.lineWidth=s*.055;ctx.lineCap='round';ctx.stroke();
+  },
+  cake(ctx,s){
+    ctx.fillStyle='#f5d76e';ctx.beginPath();ctx.roundRect(.44*s,.08*s,.12*s,.2*s,s*.03);ctx.fill();
+    ctx.beginPath();ctx.moveTo(.5*s,.06*s);ctx.bezierCurveTo(.56*s,0,.6*s,.04*s,.5*s,.08*s);ctx.fillStyle='#e67e22';ctx.fill();
+    ctx.beginPath();ctx.ellipse(.5*s,.06*s,.03*s,.04*s,0,0,Math.PI*2);ctx.fillStyle='#f9d71c';ctx.fill();
+    ctx.fillStyle='#f8c8d4';ctx.beginPath();ctx.roundRect(.18*s,.28*s,.64*s,.22*s,s*.05);ctx.fill();
+    ctx.strokeStyle='#fff';ctx.lineWidth=s*.04;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(.18*s,.28*s);for(let i=0;i<4;i++){const x=.18+i*.16;ctx.quadraticCurveTo((x+.04)*s,.18*s,(x+.08)*s,.28*s);}ctx.stroke();
+    ctx.fillStyle='#c0392b';ctx.beginPath();ctx.roundRect(.12*s,.5*s,.76*s,.3*s,s*.05);ctx.fill();
+    ctx.strokeStyle='#e74c3c';ctx.lineWidth=s*.025;[.62,.7].forEach(y=>{ctx.beginPath();ctx.moveTo(.12*s,y*s);ctx.lineTo(.88*s,y*s);ctx.stroke();});
+    ctx.beginPath();ctx.ellipse(.5*s,.82*s,.42*s,.06*s,0,0,Math.PI*2);ctx.fillStyle='#e8ddd0';ctx.fill();ctx.strokeStyle='#aaa';ctx.lineWidth=s*.025;ctx.stroke();
+  },
+  apple(ctx,s){
+    ctx.beginPath();ctx.moveTo(.5*s,.22*s);ctx.bezierCurveTo(.25*s,.18*s,.08*s,.36*s,.14*s,.56*s);ctx.bezierCurveTo(.2*s,.8*s,.36*s,.92*s,.5*s,.92*s);ctx.bezierCurveTo(.64*s,.92*s,.8*s,.8*s,.86*s,.56*s);ctx.bezierCurveTo(.92*s,.36*s,.75*s,.18*s,.5*s,.22*s);ctx.fillStyle='#e74c3c';ctx.fill();
+    ctx.save();ctx.globalAlpha=.22;ctx.beginPath();ctx.ellipse(.34*s,.38*s,.07*s,.11*s,-.4,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.restore();
+    ctx.beginPath();ctx.moveTo(.5*s,.2*s);ctx.bezierCurveTo(.6*s,.04*s,.76*s,.08*s,.7*s,.18*s);ctx.bezierCurveTo(.64*s,.2*s,.54*s,.2*s,.5*s,.2*s);ctx.fillStyle='#27ae60';ctx.fill();
+    ctx.beginPath();ctx.moveTo(.5*s,.2*s);ctx.lineTo(.5*s,.12*s);ctx.strokeStyle='#5a3e28';ctx.lineWidth=s*.04;ctx.lineCap='round';ctx.stroke();
+  },
+  sandwich(ctx,s){
+    const rx=s*.06;
+    ctx.beginPath();ctx.moveTo(.12*s,.42*s);ctx.bezierCurveTo(.1*s,.22*s,.9*s,.22*s,.88*s,.42*s);ctx.lineTo(.88*s,.5*s);ctx.lineTo(.12*s,.5*s);ctx.closePath();ctx.fillStyle='#e8a44a';ctx.fill();
+    ctx.beginPath();ctx.moveTo(.12*s,.42*s);ctx.bezierCurveTo(.1*s,.22*s,.9*s,.22*s,.88*s,.42*s);ctx.strokeStyle='#d4883a';ctx.lineWidth=s*.04;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(.1*s,.5*s);ctx.quadraticCurveTo(.25*s,.44*s,.38*s,.52*s);ctx.quadraticCurveTo(.5*s,.44*s,.62*s,.52*s);ctx.quadraticCurveTo(.75*s,.44*s,.9*s,.5*s);ctx.lineTo(.9*s,.58*s);ctx.lineTo(.1*s,.58*s);ctx.closePath();ctx.fillStyle='#5cb85c';ctx.fill();
+    ctx.fillStyle='#f5c842';ctx.beginPath();ctx.roundRect(.1*s,.58*s,.8*s,.08*s,rx);ctx.fill();
+    ctx.fillStyle='#e8847a';ctx.beginPath();ctx.roundRect(.1*s,.66*s,.8*s,.08*s,rx);ctx.fill();
+    ctx.fillStyle='#e8a44a';ctx.beginPath();ctx.roundRect(.1*s,.74*s,.8*s,.16*s,rx);ctx.fill();
+    ctx.beginPath();ctx.moveTo(.1*s,.88*s);ctx.bezierCurveTo(.1*s,.92*s,.9*s,.92*s,.9*s,.88*s);ctx.strokeStyle='#d4883a';ctx.lineWidth=s*.035;ctx.stroke();
+  }
+};
+const SPRITE_KEYS=Object.keys(DRAW);
+
+function makeImg(key,size){
+  const cv=document.createElement('canvas');cv.width=size;cv.height=size;
+  DRAW[key](cv.getContext('2d'),size);
+  const img=new Image();img.src=cv.toDataURL();img.width=size;img.height=size;img.style.display='block';
+  return img;
+}
+
+// ============================================================
+// ユーティリティ
+// ============================================================
+function rnd(arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function pairKey(a,b){return[a,b].sort().join(':');}
+function makeQuestPool(){
+  const all=[];
+  for(let i=0;i<SPRITE_KEYS.length;i++)
+    for(let j=i+1;j<SPRITE_KEYS.length;j++)
+      all.push({keyA:SPRITE_KEYS[i],keyB:SPRITE_KEYS[j]});
+  return rnd(all);
+}
+function getPhase(t){const r=t/CONFIG.TIME_LIMIT;return r>2/3?0:r>1/3?1:2;}
+
+// ============================================================
+// ゲーム状態
+// ============================================================
+let questPool=[],points=0,missCount=0;
+let lock=false,opened=[],gameActive=false;
+let activeQuests=[],questIdSeq=0,scheduleTimeout=null;
+let gameStartTime=0,playTimerInterval=null;
+
+// ============================================================
+// スタート画面
+// ============================================================
+function onStartTap(){
+  document.getElementById('start-screen').style.display='none';
+  document.getElementById('game-screen').classList.add('active');
+  drawCafeBg(document.getElementById('game-bg'));
+  startGame();
+}
+function showStartScreen(){
+  document.getElementById('start-screen').style.display='flex';
+  document.getElementById('game-screen').classList.remove('active');
+  document.getElementById('overlay').style.display='none';
+}
+
+// ============================================================
+// プレイタイマー
+// ============================================================
+function startPlayTimer(){
+  gameStartTime=Date.now();
+  clearInterval(playTimerInterval);
+  playTimerInterval=setInterval(()=>{
+    if(!gameActive){clearInterval(playTimerInterval);return;}
+    const sec=Math.floor((Date.now()-gameStartTime)/1000);
+    const m=Math.floor(sec/60),s=sec%60;
+    document.getElementById('timer-value').textContent=`${m}:${String(s).padStart(2,'0')}`;
+  },500);
+}
+function getElapsedStr(){
+  const sec=Math.floor((Date.now()-gameStartTime)/1000);
+  return `${Math.floor(sec/60)}分${sec%60}秒`;
+}
+
+// ============================================================
+// ゲーム開始
+// ============================================================
+function startGame(){
+  gameActive=false;
+  clearTimeout(scheduleTimeout);clearInterval(playTimerInterval);
+  activeQuests.forEach(q=>clearInterval(q.timerInterval));
+  activeQuests=[];questPool=makeQuestPool();
+  points=0;missCount=0;lock=false;opened=[];questIdSeq=0;
+  document.getElementById('overlay').style.display='none';
+  document.getElementById('grid').style.display='grid';
+  document.getElementById('btn-wrap').style.display='block';
+  document.getElementById('msg').textContent='';
+  updateStats();renderQuizArea();renderGrid();
+  gameActive=true;
+  startPlayTimer();
+  addQuest();           // 最初の1つは即座に
+  scheduleNextQuest();
+}
+
+// ============================================================
+// ステータス更新
+// ============================================================
+function updateStats(){
+  document.getElementById('pt-value').textContent=String(points);
+  const md=document.getElementById('miss-dots');md.innerHTML='';
+  for(let i=0;i<CONFIG.MISS_LIMIT;i++){
+    const d=document.createElement('span');d.className='mdot'+(i<missCount?' ng':'');md.appendChild(d);
+  }
+}
+function setMsg(t){document.getElementById('msg').textContent=t;}
+
+// ============================================================
+// お題エリア（空スロット補充）
+// ============================================================
+function renderQuizArea(){
+  const area=document.getElementById('quiz-area');
+  area.querySelectorAll('.quest-slot-empty').forEach(el=>el.remove());
+  const n=CONFIG.MAX_QUESTS-activeQuests.length;
+  for(let i=0;i<n;i++){const s=document.createElement('div');s.className='quest-slot-empty';area.appendChild(s);}
+}
+
+// ============================================================
+// お題スケジューリング
+// ============================================================
+function scheduleNextQuest(){
+  if(!gameActive)return;
+  if(activeQuests.length>=CONFIG.MAX_QUESTS)return;
+  const d=(CONFIG.NEXT_QUEST_MIN+Math.random()*(CONFIG.NEXT_QUEST_MAX-CONFIG.NEXT_QUEST_MIN))*1000;
+  scheduleTimeout=setTimeout(()=>{
+    if(!gameActive)return;
+    if(activeQuests.length<CONFIG.MAX_QUESTS)addQuest();
+    scheduleNextQuest();
+  },d);
+}
+
+// ============================================================
+// お題の追加
+// ============================================================
+function addQuest(){
+  if(!gameActive)return;
+  if(questPool.length===0)questPool=makeQuestPool();
+  const used=new Set(activeQuests.flatMap(q=>[q.keyA,q.keyB]));
+  let q=null;
+  for(let i=questPool.length-1;i>=0;i--){const c=questPool[i];if(!used.has(c.keyA)&&!used.has(c.keyB)){q=questPool.splice(i,1)[0];break;}}
+  if(!q){if(questPool.length===0)questPool=makeQuestPool();q=questPool.pop();}
+
+  const id=++questIdSeq;
+  const entry={id,keyA:q.keyA,keyB:q.keyB,timeLeft:CONFIG.TIME_LIMIT,el:null,timerInterval:null,catEl:null,catWrap:null,currentPhase:0};
+
+  const card=document.createElement('div');card.className='quest-card';card.dataset.questId=String(id);
+  const catWrap=document.createElement('div');catWrap.className='quest-cat';
+  const catSvg=makeCatSvg(0,52);
+  catWrap.appendChild(catSvg);
+  entry.catEl=catSvg;entry.catWrap=catWrap;
+
+  const bubble=document.createElement('div');bubble.className='quest-bubble';
+  const sp=document.createElement('div');sp.className='quest-sprites';
+  sp.appendChild(makeImg(q.keyA,32));
+  const xEl=document.createElement('span');xEl.className='quest-cross';xEl.textContent='×';
+  sp.appendChild(xEl);sp.appendChild(makeImg(q.keyB,32));
+  bubble.appendChild(sp);
+  card.appendChild(catWrap);card.appendChild(bubble);
+
+  const area=document.getElementById('quiz-area');
+  const empty=area.querySelector('.quest-slot-empty');
+  if(empty){area.insertBefore(card,empty);empty.remove();}else{area.appendChild(card);}
+  entry.el=card;
+  activeQuests.push(entry);
+
+  // タイマー（秒数は表示しない・猫の表情のみ変化）
+  const t0=performance.now();
+  entry.timerInterval=setInterval(()=>{
+    if(!gameActive){clearInterval(entry.timerInterval);return;}
+    entry.timeLeft=Math.max(0,CONFIG.TIME_LIMIT-(performance.now()-t0)/1000);
+    const ph=getPhase(entry.timeLeft);
+    if(ph!==entry.currentPhase){
+      entry.currentPhase=ph;
+      const nc=makeCatSvg(ph,52);
+      entry.catWrap.replaceChild(nc,entry.catEl);
+      entry.catEl=nc;
+    }
+    if(entry.timeLeft<=0){clearInterval(entry.timerInterval);onQuestTimeUp(id);}
+  },50);
+}
+
+// ============================================================
+// タイムアップ
+// ============================================================
+function onQuestTimeUp(id){
+  if(!gameActive)return;
+  removeQuest(id,true);
+  missCount++;updateStats();setMsg('⏰ 時間切れ！');
+  if(checkGameOver())return;
+  // お題が0件になったら即座に追加
+  if(activeQuests.length===0)setTimeout(()=>{if(gameActive)addQuest();},0);
+  scheduleNextQuest();
+}
+
+// ============================================================
+// お題削除
+// ============================================================
+function removeQuest(id,animate){
+  const idx=activeQuests.findIndex(q=>q.id===id);
+  if(idx===-1)return;
+  const entry=activeQuests[idx];
+  clearInterval(entry.timerInterval);
+  activeQuests.splice(idx,1);
+  if(!entry.el)return;
+  const el=entry.el;entry.el=null;
+  if(animate){el.classList.add('leaving');setTimeout(()=>{el.remove();renderQuizArea();},250);}
+  else{el.remove();renderQuizArea();}
+}
+
+// ============================================================
+// クリア時：笑顔に変えてから消す
+// ============================================================
+function clearWithSmile(id){
+  const entry=activeQuests.find(q=>q.id===id);
+  if(!entry||!entry.catWrap)return;
+  clearInterval(entry.timerInterval);
+  const smile=makeCatSvg(0,52);
+  entry.catWrap.replaceChild(smile,entry.catEl);
+  entry.catEl=smile;
+  setTimeout(()=>removeQuest(id,true),500);
+}
+
+// ============================================================
+// カードクリック
+// ============================================================
+function onCardClick(card){
+  if(!gameActive||lock)return;
+  if(card.classList.contains('open'))return;
+  if(card.dataset.matched==='true')return;
+
+  card.classList.add('open');
+  opened.push(card);
+  if(opened.length<2)return;
+
+  lock=true;
+  const[c1,c2]=opened;
+  // pairKey: 順番不問で同じキーになる
+  const flipped=pairKey(c1.dataset.key,c2.dataset.key);
+  const mq=activeQuests.find(q=>pairKey(q.keyA,q.keyB)===flipped);
+
+  if(mq){
+    setTimeout(()=>{
+      // フェーズに応じたポイント加算
+      const earned=CONFIG.PT_BY_PHASE[mq.currentPhase];
+      points=Math.min(points+earned,CONFIG.CLEAR_PT);
+      updateStats();
+      opened=[];lock=false;
+      setMsg(`+${earned}pt！`);
+
+      clearWithSmile(mq.id);
+
+      // ペアのカードをフェードアウト→新しいカードに差し替え
+      replaceMatchedCards(c1, c2);
+
+      if(checkClear())return;
+      // お題が0件なら笑顔演出(500ms)後に追加
+      setTimeout(()=>{if(gameActive&&activeQuests.length===0)addQuest();},600);
+      scheduleNextQuest();
+    },350);
+  }else{
+    setMsg(c1.dataset.key!==c2.dataset.key?'お題にないペアだよ！':'ざんねん…');
+    setTimeout(()=>{c1.classList.remove('open');c2.classList.remove('open');opened=[];lock=false;},700);
+  }
+}
+
+// ============================================================
+// クリア・ゲームオーバー
+// ============================================================
+function checkClear(){ if(points>=CONFIG.CLEAR_PT){endGame(true);return true;} return false; }
+function checkGameOver(){ if(missCount>=CONFIG.MISS_LIMIT){endGame(false);return true;} return false; }
+
+function endGame(isWin){
+  gameActive=false;
+  clearTimeout(scheduleTimeout);clearInterval(playTimerInterval);
+  activeQuests.forEach(q=>clearInterval(q.timerInterval));activeQuests=[];
+  const elapsed=getElapsedStr();
+  setTimeout(()=>{
+    document.getElementById('grid').style.display='none';
+    document.getElementById('quiz-area').innerHTML='';
+    document.getElementById('btn-wrap').style.display='none';
+    document.getElementById('msg').textContent='';
+    document.getElementById('overlay-title').textContent=isWin?'🎉 クリア！':'💦 ゲームオーバー';
+    document.getElementById('overlay-msg').textContent=isWin
+      ?`${points}pt 達成！\nクリアタイム：${elapsed}`
+      :`タイムアップが${CONFIG.MISS_LIMIT}回になりました\n獲得ポイント：${points}pt`;
+    document.getElementById('overlay').style.display='block';
+  },400);
+}
+
+// ============================================================
+// カード1枚を生成する共通関数
+// ============================================================
+function getImgPx(){
+  const gp=document.getElementById('grid-panel');
+  const available=gp.clientWidth-16;
+  return Math.floor((available-3*6)/4*0.62);
+}
+
+function makeCardEl(key, imgPx){
+  const card=document.createElement('div'); card.className='card';
+  card.dataset.key=key; card.dataset.matched='false';
+  const sq=document.createElement('div'); sq.className='card-square';
+  const inner=document.createElement('div'); inner.className='card-inner';
+  const back=document.createElement('div'); back.className='card-back';
+  const front=document.createElement('div'); front.className='card-front';
+  front.appendChild(makeImg(key, imgPx));
+  inner.appendChild(back); inner.appendChild(front);
+  sq.appendChild(inner); card.appendChild(sq);
+  card.addEventListener('click',()=>onCardClick(card));
+  return card;
+}
+
+// ============================================================
+// ペア成立後：2枚を新しいカードに差し替え
+// ============================================================
+function replaceMatchedCards(c1, c2){
+  const imgPx = getImgPx();
+  const grid  = document.getElementById('grid');
+
+  // 使用中のキーを除いた候補からランダムに2枚選ぶ
+  function pickKey(){
+    return SPRITE_KEYS[Math.floor(Math.random()*SPRITE_KEYS.length)];
+  }
+
+  [c1, c2].forEach(oldCard => {
+    // フェードアウト
+    oldCard.style.transition = 'opacity 0.3s ease';
+    oldCard.style.opacity    = '0';
+
+    setTimeout(()=>{
+      if(!grid.contains(oldCard)) return;
+      const newKey  = pickKey();
+      const newCard = makeCardEl(newKey, imgPx);
+      newCard.style.opacity    = '0';
+      newCard.style.transition = 'opacity 0.35s ease';
+      grid.replaceChild(newCard, oldCard);
+      // 次フレームでフェードイン
+      requestAnimationFrame(()=>{
+        requestAnimationFrame(()=>{ newCard.style.opacity='1'; });
+      });
+    }, 350);
+  });
+}
+
+// ============================================================
+// グリッド描画（16枚）
+// ============================================================
+function renderGrid(){
+  const grid=document.getElementById('grid'); grid.innerHTML='';
+  const base=[...SPRITE_KEYS,...SPRITE_KEYS,...SPRITE_KEYS];
+  const extra=SPRITE_KEYS[Math.floor(Math.random()*SPRITE_KEYS.length)];
+  const deck=rnd([...base,extra]);
+  const imgPx=getImgPx();
+  deck.forEach(key=>{
+    grid.appendChild(makeCardEl(key, imgPx));
+  });
+}
+
+// ============================================================
+// 初期化
+// ============================================================
+window.addEventListener('load',()=>drawCafeBg(document.getElementById('start-bg')));
+window.addEventListener('resize',()=>{
+  drawCafeBg(document.getElementById('start-bg'));
+  if(document.getElementById('game-screen').classList.contains('active')){
+    drawCafeBg(document.getElementById('game-bg'));
+  }
+});
+</script>
+</body>
+</html>
